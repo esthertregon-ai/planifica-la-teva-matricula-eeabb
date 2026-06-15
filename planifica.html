@@ -1,0 +1,76 @@
+import streamlit as st
+
+st.set_page_config(page_title="Planificador Matrícula EEABB", page_icon="🎓")
+
+st.title("🎓 Planificador de Matrícula EEABB")
+st.write("Calcula les teves limitacions segons la normativa del Campus del Baix Llobregat.")
+
+# --- SECCIÓ 1: DADES BÀSIQUES ---
+st.header("1. Situació Acadèmica")
+col1, col2 = st.columns(2)
+
+with col1:
+    credits_fi_aprovats = st.number_input("Crèdits FI aprovats (Q1+Q2):", min_value=0, max_value=60, step=6)
+    regim = st.selectbox("Règim de dedicació:", ["Temps Complet", "Temps Parcial"])
+    quads_matriculats = st.number_input("Nombre de quadrimestres matriculats:", min_value=0, step=1)
+
+with col2:
+    credits_totals_aprovats = st.number_input("Crèdits totals aprovats (FI + altres):", min_value=0, step=1)
+    credits_nota_4 = st.number_input("Crèdits amb nota entre 4 i 4.9 (Compensables):", min_value=0, step=1)
+
+# --- LÒGICA PRINCIPAL ---
+es_tc = (regim == "Temps Complet")
+
+# Alerta de Permanència
+st.sidebar.header("⚠️ Avisos de Permanència")
+if quads_matriculats <= 2 and credits_totals_aprovats < 12:
+    st.sidebar.warning("Recorda: Has d'aprovar un mínim de 12 ECTS el primer any acadèmic.")
+if credits_fi_aprovats < 42:
+    limit_quads = 4 if es_tc else 8
+    if quads_matriculats >= limit_quads:
+        st.sidebar.error(f"Alerta: Hauries d'haver superat 42 crèdits de FI en {limit_quads} quadrimestres.")
+
+# --- CÀLCULS SEGONS QUADRE A O B ---
+if credits_fi_aprovats < 42:
+    st.header("📄 Resultats: Quadre A (Fase Inicial pendent)")
+    
+    potencial_fi = st.number_input("Crèdits de FI al teu potencial (sense comptar les de nota >= 4):", min_value=0)
+    vol_excepcio = st.checkbox("Vull demanar excepció perquè les notes >= 4 NO comptin en el total")
+
+    if potencial_fi <= 18:
+        if vol_excepcio:
+            limit_total = 24
+            ocupacio_actual = potencial_fi
+        else:
+            limit_total = 30 if es_tc else 18
+            # Les de nota >= 4 compten en el còmput encara que no es matriculin [1, 6]
+            ocupacio_actual = potencial_fi + credits_nota_4
+        
+        fora_fi = max(0, limit_total - ocupacio_actual)
+        st.success(f"Pots matricular fins a **{fora_fi} crèdits** de fora de la Fase Inicial.")
+        st.info(f"El teu límit total de matrícula és de **{limit_total} ECTS**.")
+    else:
+        st.error("No pots matricular assignatures de fora de la FI perquè el teu potencial de FI supera els 18 ECTS.")
+
+else:
+    st.header("📄 Resultats: Quadre B (Fase Inicial superada)")
+    
+    limit_base = 36 if es_tc else 18
+    augment = 0
+    
+    if es_tc:
+        tfg = st.checkbox("Matrícula de TFG (+6 ECTS)")
+        practiques = st.checkbox("Matrícula de Pràctiques Externes (+12 ECTS)")
+        if tfg: augment += 6
+        if practiques: augment += 12
+    
+    limit_total = limit_base + augment
+    st.success(f"El teu límit total de matrícula és de **{limit_total} ECTS**.")
+    
+    if credits_totals_aprovats < 138:
+        st.warning("No podràs matricular optatives fins que tinguis 138 crèdits aprovats.")
+    
+    st.write("- Recorda que les notes $\ge 4$ ja no bloquegen crèdits en aquest quadre.")
+
+st.divider()
+st.caption("Font: Normativa de matrícula i permanència EEABB (CBL-UPC).")
